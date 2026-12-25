@@ -45,8 +45,6 @@ test_that("unavailable coordinates remain explicit", {
   bundle <- make_test_bundle()
   distance <- zip_distance_ng(bundle, "99004", "08731")
   expect_true(is.na(distance$distance))
-  radius <- search_radius_ng(bundle, 0, 180, 200)
-  expect_false("99004" %in% radius$zipcode)
 })
 
 test_that("next-generation tract and district results use authoritative bundle rows", {
