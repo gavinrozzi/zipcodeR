@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      # The default of 60 seconds fails the job when a download is slow.
+      R_DEFAULT_INTERNET_TIMEOUT: 300
 
     steps:
       - uses: actions/checkout@v4
@@ -40,7 +42,7 @@ jobs:
         with:
           extra-packages: any::covr, any::xml2
           needs: coverage
-          cache-version: 2  # raise to force a cold dependency install
+          cache-version: 4  # raise to force a cold dependency install
 
       - name: Test coverage
         run: |

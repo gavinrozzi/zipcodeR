@@ -32,6 +32,8 @@ jobs:
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      # The default of 60 seconds fails the job when a download is slow.
+      R_DEFAULT_INTERNET_TIMEOUT: 300
       R_KEEP_PKG_SOURCE: yes
 
     steps:
@@ -58,8 +60,8 @@ jobs:
           echo "PKG_SYSREQS=false" >> "$GITHUB_ENV"
 
       # There are no prebuilt packages for R-devel, so terra, sf, s2 and about 70
-      # others compile from source whenever the cache is cold. This library is
-      # thrown away, so skip the optimizer and debug info to compile faster.
+      # others compile from source whenever the cache is cold. Only CI
+      # uses this library, so skip the optimizer and debug info to compile faster.
       - name: Compile R-devel dependencies quickly
         if: matrix.config.r == 'devel'
         run: |
@@ -73,7 +75,7 @@ jobs:
         with:
           extra-packages: any::rcmdcheck
           needs: check
-          cache-version: 3  # raise to force a cold dependency install
+          cache-version: 4  # raise to force a cold dependency install
 
       - name: Place the session tempdir under HOME like the CRAN Debian hosts
         if: runner.os == 'Linux'

@@ -19,6 +19,8 @@ jobs:
       group: pkgdown-${{ github.event_name != 'pull_request' || github.run_id }}
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      # The default of 60 seconds fails the job when a download is slow.
+      R_DEFAULT_INTERNET_TIMEOUT: 300
     permissions:
       contents: write
     steps:
