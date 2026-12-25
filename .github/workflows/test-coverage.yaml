@@ -11,6 +11,10 @@ permissions:
   contents: read
   id-token: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test-coverage:
     runs-on: ubuntu-latest
@@ -23,6 +27,14 @@ jobs:
       - uses: r-lib/actions/setup-r@v2
         with:
           use-public-rspm: true
+          Ncpus: 4
+
+      # Prebuilt R packages need only the runtime libraries, not the ~140 MB of
+      # headers and build tools that pak would add.
+      - name: Install runtime system libraries only
+        run: |
+          sudo apt-get install -y --no-install-recommends gdal-bin udunits-bin libuv1t64
+          echo "PKG_SYSREQS=false" >> "$GITHUB_ENV"
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
@@ -42,7 +54,8 @@ jobs:
 
       - uses: codecov/codecov-action@v7
         with:
-          fail_ci_if_error: true
+          # A failed upload is a Codecov problem, not a defect in this package.
+          fail_ci_if_error: false
           files: ./cobertura.xml
           plugins: noop
           disable_search: true
