@@ -58,16 +58,22 @@ jobs:
           echo "PKG_SYSREQS=false" >> "$GITHUB_ENV"
 
       # There are no prebuilt packages for R-devel, so terra, sf, s2 and about 70
-      # others compile from source whenever the cache is cold.
-      - name: Compile R-devel dependencies in parallel
+      # others compile from source whenever the cache is cold. This library is
+      # thrown away, so skip the optimizer and debug info to compile faster.
+      - name: Compile R-devel dependencies quickly
         if: matrix.config.r == 'devel'
-        run: echo "MAKEFLAGS=-j2" >> "$GITHUB_ENV"
+        run: |
+          echo "MAKEFLAGS=-j4" >> "$GITHUB_ENV"
+          mkdir -p ~/.R
+          for flag in CFLAGS CXXFLAGS CXX11FLAGS CXX14FLAGS CXX17FLAGS CXX20FLAGS; do
+            echo "$flag = -O0 -g0" >> ~/.R/Makevars
+          done
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           extra-packages: any::rcmdcheck
           needs: check
-          cache-version: 2  # raise to force a cold dependency install
+          cache-version: 3  # raise to force a cold dependency install
 
       - name: Place the session tempdir under HOME like the CRAN Debian hosts
         if: runner.os == 'Linux'
