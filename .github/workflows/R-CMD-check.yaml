@@ -67,6 +67,7 @@ jobs:
         with:
           extra-packages: any::rcmdcheck
           needs: check
+          cache-version: 2  # raise to force a cold dependency install
 
       - name: Place the session tempdir under HOME like the CRAN Debian hosts
         if: runner.os == 'Linux'

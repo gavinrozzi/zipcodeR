@@ -40,6 +40,7 @@ jobs:
         with:
           extra-packages: any::covr, any::xml2
           needs: coverage
+          cache-version: 2  # raise to force a cold dependency install
 
       - name: Test coverage
         run: |
