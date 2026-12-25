@@ -88,7 +88,7 @@ test_that("provenance can be selected by dataset and key", {
   expect_error(zip_data_provenance(bundle, "made_up"), "Unknown")
 })
 
-test_that("verified cache works offline and corrupt cache is replaced atomically", {
+test_that("a verified cached bundle loads without network access", {
   skip_if(
     utils::packageVersion("testthat") < "3.2.0",
     "namespace binding mocks require testthat 3.2.0"
@@ -207,27 +207,36 @@ test_that("published registries pin the independently verified assets", {
   )
 })
 
-test_that("verified comprehensive cache avoids a network request", {
+test_that("comprehensive cache is used only when its checksum matches", {
   skip_if(
     utils::packageVersion("testthat") < "3.2.0",
     "namespace binding mocks require testthat 3.2.0"
   )
-  comprehensive_meta <- zipcodeR:::comprehensive_data_registry()
   cache <- tempfile("comprehensive-cache-")
   dir.create(cache)
-  cached_file <- file.path(cache, comprehensive_meta$asset)
+  cached_file <- file.path(cache, "db.sqlite")
   writeBin(as.raw(1), cached_file)
+  meta <- list(
+    published = TRUE, release_tag = "test", asset = "db.sqlite",
+    sha256 = zipcodeR:::file_sha256(cached_file)
+  )
   testthat::local_mocked_bindings(
     zipcodeR_user_data_dir = function() cache,
-    file_sha256 = function(path) comprehensive_meta$sha256,
-    ensure_sha256_available = function() invisible(TRUE),
+    comprehensive_data_registry = function() meta,
     .package = "zipcodeR"
   )
+  testthat::local_mocked_bindings(has_internet = function() FALSE, .package = "curl")
   expect_message(
     result <- download_comprehensive_data(),
     "using cached comprehensive database"
   )
   expect_identical(result, cached_file)
+
+  writeBin(as.raw(2), cached_file)
+  expect_message(
+    expect_error(download_comprehensive_data(), "No internet connection"),
+    "failed checksum"
+  )
 })
 
 test_that("old R uses only the session temporary directory for new caches", {

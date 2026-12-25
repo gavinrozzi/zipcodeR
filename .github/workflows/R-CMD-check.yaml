@@ -9,6 +9,11 @@ name: R-CMD-check
 
 permissions: read-all
 
+# A new push to a pull request makes its older run obsolete.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   R-CMD-check:
     runs-on: ${{ matrix.config.os }}
@@ -27,6 +32,8 @@ jobs:
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      # The default of 60 seconds fails the job when a download is slow.
+      R_DEFAULT_INTERNET_TIMEOUT: 300
       R_KEEP_PKG_SOURCE: yes
 
     steps:
@@ -41,11 +48,34 @@ jobs:
           r-version: ${{ matrix.config.r }}
           http-user-agent: ${{ matrix.config.http-user-agent }}
           use-public-rspm: true
+          Ncpus: 4
+
+      # Release and oldrel get prebuilt R packages, so they need only the runtime
+      # libraries, not the ~140 MB of headers and build tools that pak would add.
+      # On a slow Ubuntu mirror that download took 9 of the job's 22 minutes.
+      - name: Install runtime system libraries only
+        if: runner.os == 'Linux' && matrix.config.r != 'devel'
+        run: |
+          sudo apt-get install -y --no-install-recommends gdal-bin udunits-bin libuv1t64
+          echo "PKG_SYSREQS=false" >> "$GITHUB_ENV"
+
+      # There are no prebuilt packages for R-devel, so terra, sf, s2 and about 70
+      # others compile from source whenever the cache is cold. Only CI
+      # uses this library, so skip the optimizer and debug info to compile faster.
+      - name: Compile R-devel dependencies quickly
+        if: matrix.config.r == 'devel'
+        run: |
+          echo "MAKEFLAGS=-j4" >> "$GITHUB_ENV"
+          mkdir -p ~/.R
+          for flag in CFLAGS CXXFLAGS CXX11FLAGS CXX14FLAGS CXX17FLAGS CXX20FLAGS; do
+            echo "$flag = -O0 -g0" >> ~/.R/Makevars
+          done
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           extra-packages: any::rcmdcheck
           needs: check
+          cache-version: 4  # raise to force a cold dependency install
 
       - name: Place the session tempdir under HOME like the CRAN Debian hosts
         if: runner.os == 'Linux'
